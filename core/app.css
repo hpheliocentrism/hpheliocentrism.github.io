@@ -185,6 +185,9 @@ form.inline input,form.inline select{flex:1;min-width:0;font:1rem var(--font-bod
 .pk-cell b{font-size:1.05rem}
 .pk-cell.me{border-color:var(--sun);background:var(--chip)}
 .pk-cell.roll b{color:var(--ink-soft)}
+.pk-cell.lock{border-color:var(--sun);animation:pkpop .45s ease-out}
+@keyframes pkpop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.pk-final[hidden]{display:none}
 .pk-slot{font:700 1rem var(--font-body);background:var(--sun);color:#3b2a1a;border-radius:999px;padding:2px 12px;white-space:nowrap}
 .pk-plan{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#fff8ec}
 .pk-edit:empty{display:none}

@@ -5,7 +5,7 @@
    - 權限一律看 user.perms（「島:等級」），不用 role 字串硬編
    ========================================================= */
 window.Auth = (function(){
-  const KEY = 'hp_session';
+  const KEY = (window.CONFIG && CONFIG.SESSION_KEY) || 'hp_session';   // /test/ 測試頁用不同的鍵，避免與正式站的登入互相覆蓋
   // 各島等級由低到高（API.md 第 3 節、第 10.2 節）；沒列的島預設 resident < admin
   const LEVELS = {pkg:['resident','sign','admin'], gym:['resident','guard','admin'], works:['resident','guard','admin'],
                   ev:['resident','agent','admin'], fee:['resident','admin'], park:['resident','guard','admin']};

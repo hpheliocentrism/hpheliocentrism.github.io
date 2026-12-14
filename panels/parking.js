@@ -67,7 +67,8 @@ window.ParkPanel = (function(){
   function resultHtml(ui, d, unit){
     const {esc} = ui, ok = verify(d);
     return `${TRIAL_TAG}<p class="small muted">抽籤時間 ${esc(d.drawnAt)}・編號 ${esc(d.id)}</p>
-      <div class="pk-grid">${d.results.map(x => `<div class="pk-cell${unit && x.unit === unit ? ' me' : ''}"><span>車位</span><strong>${esc(x.slot)}</strong><b>${esc(x.unit)}</b></div>`).join('')}</div>
+      <p><button type="button" class="btn small pk-replay">▶ 重播抽籤過程</button></p><div class="pk-stage"></div>
+      <div class="pk-grid pk-final">${d.results.map(x => `<div class="pk-cell${unit && x.unit === unit ? ' me' : ''}"><span>車位</span><strong>${esc(x.slot)}</strong><b>${esc(x.unit)}</b></div>`).join('')}</div>
       ${d.waitlist.length ? `<p class="warnbox">候補：${d.waitlist.map(w => `${w.order}. ${esc(w.unit)}`).join('、')}</p>` : ''}
       <details class="fold"><summary>怎麼確認抽籤公平？</summary><div class="fold-body small">
         <p>抽籤當下系統產生一組「種子」，用固定的公開算法（${esc(d.algo)}）把參加戶號洗牌後依序對到車位。任何人拿同一組種子重算，結果都會一樣，事後無法更改。</p>
@@ -75,12 +76,41 @@ window.ParkPanel = (function(){
         ${ok === null ? '' : ok ? `<p class="okbox">✓ 您的裝置剛才用這組種子重算了一次，結果和上面完全相同。</p>` : `<p class="alert">重算結果和公布的不一致，請通知管委會。</p>`}
       </div></details>`;
   }
+  /* 抽籤過程可視化：依公開種子重算結果，車位依編號逐格「滾動戶號 → 定格」。只是重播，不改變結果 */
+  function replay(el, d, auto){
+    const btn = el.querySelector('.pk-replay'), stage = el.querySelector('.pk-stage'), fin = el.querySelector('.pk-final');
+    if(!btn || !stage) return;
+    const r = assign(d.seed, d.units, d.slots), slots = d.slots.map(String).slice().sort(byNum), units = d.units.map(String);
+    let timer = 0, run = 0;
+    const cell = (sl, name, cls) => `<div class="pk-cell ${cls}"><span>車位</span><strong>${sl}</strong><b>${name}</b></div>`;
+    const done = () => { stage.innerHTML = ''; fin.hidden = false; btn.disabled = false; btn.textContent = '▶ 重播抽籤過程'; };
+    const play = () => {
+      const id = ++run; clearInterval(timer);
+      if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+      const win = {}; Object.keys(r.result).forEach(u => win[r.result[u]] = u);
+      let k = 0, locked = {};
+      fin.hidden = true; btn.disabled = true; btn.textContent = '抽籤中…';
+      stage.innerHTML = `<p class="small muted">種子 <code>${d.seed}</code>：${units.length} 戶洗牌後，依序對到車位</p><div class="pk-grid pk-live"></div>`;
+      const live = stage.querySelector('.pk-live'); let tick = 0;
+      timer = setInterval(() => {
+        if(id !== run) return clearInterval(timer);
+        tick++;
+        if(tick % 14 === 0){ locked[slots[k]] = true; k++; }       // 約每 1.1 秒定格一格
+        live.innerHTML = slots.map((sl, i) => locked[sl] ? cell(sl, win[sl] || '—', 'lock' + (win[sl] === (Auth.user() || {}).unit ? ' me' : ''))
+          : cell(sl, i === k ? units[Math.floor(Math.random() * units.length)] : '？', 'roll')).join('');
+        if(k >= slots.length){ clearInterval(timer); setTimeout(() => { if(id === run) done(); }, 1200); }
+      }, 80);
+    };
+    btn.onclick = play;
+    if(auto) play();
+  }
   async function result(el, ui){
     ui.loading(el);
     const r = await ui.run('park.result'); if(!r.ok){ el.innerHTML = ''; return; }
     const d = r.data, u = Auth.user();
     el.innerHTML = d.drawn ? resultHtml(ui, d, u && u.unit) + `<p class="muted small">結果只列戶號與車位編號，不含車牌。</p>`
       : `<p class="lead">尚未抽籤。抽籤時間：${ui.esc(d.drawAt)}，抽完後結果會公布在這裡。</p>`;
+    if(d.drawn) replay(el, d, false);
   }
 
   /* ---------- 住戶：我的車位 ---------- */
@@ -257,6 +287,7 @@ window.ParkPanel = (function(){
         <form class="form" novalidate><label>作廢原因（必填）<input name="reason" maxlength="100"></label>
           <p class="alert" hidden></p><button class="btn" type="submit">作廢這次抽籤</button></form></div></details>
       <div class="pk-history"></div>`;
+    replay(el, d, !!fresh);
     const f = el.querySelector('form'), btn = f.querySelector('button');
     f.onsubmit = e => { e.preventDefault();
       const box = f.querySelector('.alert'), reason = f.elements.reason.value.trim();
